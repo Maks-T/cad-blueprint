@@ -63,6 +63,10 @@
       "types": "./src/format/index.ts",
       "default": "./src/format/index.ts"
     },
+    "./bpmn": {
+      "types": "./src/bpmn/index.ts",
+      "default": "./src/bpmn/index.ts"
+    },
     "./viewer": {
       "types": "./src/viewer/index.ts",
       "default": "./src/viewer/index.ts"
@@ -91,6 +95,10 @@
       "./format": {
         "types": "./dist/format.d.ts",
         "default": "./dist/format.js"
+      },
+      "./bpmn": {
+        "types": "./dist/bpmn.d.ts",
+        "default": "./dist/bpmn.js"
       },
       "./viewer": {
         "types": "./dist/viewer.d.ts",

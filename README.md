@@ -35,6 +35,7 @@ pnpm add cad-blueprint          # three is an optional peer dependency, needed o
 |---|---|
 | `cad-blueprint` | the whole core: settings, tables, primitives, dimensions, blocks, document, bounds, SVG, DXF, formats |
 | `cad-blueprint/svg`, `/dxf`, `/format` | renderer / DXF / codecs only (for small bundles) |
+| `cad-blueprint/bpmn` | BPMN process diagrams from text or data |
 | `cad-blueprint/viewer` | `CadViewer` — pan & zoom viewer (requires DOM) |
 | `cad-blueprint/three` | contours → `THREE.Shape` / `ExtrudeGeometry`, plane sections of meshes |
 | `cad-blueprint/iife` | `dist/cad-blueprint.iife.js` for `<script>`: `window.CadBlueprint` (core + viewer) |
@@ -397,6 +398,39 @@ Wheel zooms to the cursor, drag pans, pinch zooms on touch screens, double-click
 `drawing_json` is the `stringifyDocument(doc)` string from the database. Copy `dist/cad-blueprint.iife.js` to `public/js`
 (or register it via `FilamentAsset::register([Js::make('cad-blueprint', …)])`).
 
+## BPMN diagrams (`cad-blueprint/bpmn`)
+
+A process written as text becomes a regular `CadDocument`: elements are placed by lanes and arrows are routed automatically.
+
+```ts
+import { buildBpmn } from 'cad-blueprint/bpmn';
+import { CadViewer } from 'cad-blueprint/viewer';
+
+const { document, process } = buildBpmn(`
+process "Продажа"
+lane cashier "Кассир"
+  start s "Покупатель на кассе"
+  user scan "Отсканировать товар" @102
+  xor more "Есть ещё товар?"
+lane system "Система"
+  service receipt "Напечатать чек"
+  end done "Готово"
+s -> scan -> more
+more -> scan : да
+more -> receipt : нет
+receipt -> done
+`);
+
+const viewer = new CadViewer(container, document);
+viewer.on((e) => {
+  if (e.type === 'select') console.log(process.nodes.find((n) => n.id === e.id)?.ref); // '102'
+});
+```
+
+Elements: `start`, `end`, `timer`, `message` (events); `task`, `user`, `service`, `sub` (activities); `xor`, `and`, `or` (gateways).
+`@…` is any external reference, `#` starts a comment. `buildBpmn` also accepts plain data (`BpmnProcess`) instead of text.
+Errors are `BpmnError` with the line in `field` (`line 5`). One pool only; BPMN 2.0 XML is not supported.
+
 ## Three.js (`cad-blueprint/three`)
 
 ```ts
@@ -440,6 +474,7 @@ src/
   bounds/             5.1  bounds
   svg/                5.2  SVG renderer
   dxf/                5.3  DXF export and import
+  bpmn/                    process language, layout, arrow routing
   viewer/             5.4  CadViewer (DOM)
   three/              6.1  Three.js bridge
 tests/

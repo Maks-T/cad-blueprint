@@ -35,6 +35,7 @@ pnpm add cad-blueprint          # three — необязательная peer-з
 |---|---|
 | `cad-blueprint` | всё ядро: настройки, таблицы, примитивы, размеры, блоки, документ, габариты, SVG, DXF, форматы |
 | `cad-blueprint/svg`, `/dxf`, `/format` | только рендерер / DXF / кодеки (для лёгких бандлов) |
+| `cad-blueprint/bpmn` | схемы процессов BPMN из текста или данных |
 | `cad-blueprint/viewer` | `CadViewer` — просмотр с панорамированием и зумом (нужен DOM) |
 | `cad-blueprint/three` | контуры → `THREE.Shape` / `ExtrudeGeometry`, сечения мешей плоскостью |
 | `cad-blueprint/iife` | `dist/cad-blueprint.iife.js` для `<script>`: `window.CadBlueprint` (ядро + вьюпорт) |
@@ -397,6 +398,39 @@ viewer.render({ keepView: true });   // после изменения докум
 `drawing_json` — строка `stringifyDocument(doc)` из БД. Файл `dist/cad-blueprint.iife.js` скопируйте в `public/js`
 (или подключите через `FilamentAsset::register([Js::make('cad-blueprint', …)])`).
 
+## Схемы BPMN (`cad-blueprint/bpmn`)
+
+Процесс, записанный текстом, становится обычным `CadDocument`: элементы сами расставляются по дорожкам, стрелки прокладываются автоматически.
+
+```ts
+import { buildBpmn } from 'cad-blueprint/bpmn';
+import { CadViewer } from 'cad-blueprint/viewer';
+
+const { document, process } = buildBpmn(`
+process "Продажа"
+lane cashier "Кассир"
+  start s "Покупатель на кассе"
+  user scan "Отсканировать товар" @102
+  xor more "Есть ещё товар?"
+lane system "Система"
+  service receipt "Напечатать чек"
+  end done "Готово"
+s -> scan -> more
+more -> scan : да
+more -> receipt : нет
+receipt -> done
+`);
+
+const viewer = new CadViewer(container, document);
+viewer.on((e) => {
+  if (e.type === 'select') console.log(process.nodes.find((n) => n.id === e.id)?.ref); // '102'
+});
+```
+
+Элементы: `start`, `end`, `timer`, `message` (события); `task`, `user`, `service`, `sub` (действия); `xor`, `and`, `or` (развилки).
+`@…` — любая внешняя ссылка, `#` — комментарий. Вместо текста `buildBpmn` принимает и готовые данные (`BpmnProcess`).
+Ошибки — `BpmnError`, строка указана в `field` (`line 5`). Пул только один; BPMN 2.0 XML не поддерживается.
+
 ## Three.js (`cad-blueprint/three`)
 
 ```ts
@@ -440,6 +474,7 @@ src/
   bounds/             5.1  габариты
   svg/                5.2  SVG-рендерер
   dxf/                5.3  DXF: экспорт и импорт
+  bpmn/                    язык процессов, раскладка, прокладка стрелок
   viewer/             5.4  CadViewer (DOM)
   three/              6.1  мост к Three.js
 tests/

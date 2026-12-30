@@ -8,6 +8,7 @@ export default defineConfig([
       svg: 'src/svg/index.ts',
       dxf: 'src/dxf/index.ts',
       format: 'src/format/index.ts',
+      bpmn: 'src/bpmn/index.ts',
       viewer: 'src/viewer/index.ts',
       three: 'src/three/index.ts',
     },
