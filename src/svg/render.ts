@@ -399,14 +399,15 @@ function commonAttrs(
 function fillMarkup(w: SvgWriter, e: PrimitiveEntity, fill: EntityFill | null, layer: Layer, space: Space, d: string): string {
   if (fill === null) return '';
   const color = e.color ?? layer.color;
-  if (fill === 'solid') return `<path d="${d}" fill="${color}" stroke="none" fill-rule="evenodd"/>`;
-  if (fill !== 'hatch') return `<path d="${d}" fill="${fill}" stroke="none" fill-rule="evenodd"/>`;
+  const data = w.options.dataAttributes === false ? {} : { 'data-id': e.id ?? undefined, 'data-layer': layer.name };
+  if (fill === 'solid') return `<path d="${d}" fill="${color}" stroke="none" fill-rule="evenodd"${attrs(data)}/>`;
+  if (fill !== 'hatch') return `<path d="${d}" fill="${fill}" stroke="none" fill-rule="evenodd"${attrs(data)}/>`;
   if (!layer.hatch) return '';
   const hatch = resolveHatchColors(layer.hatch, color);
-  let out = hatch.background ? `<path d="${d}" fill="${hatch.background}" stroke="none" fill-rule="evenodd"/>` : '';
+  let out = hatch.background ? `<path d="${d}" fill="${hatch.background}" stroke="none" fill-rule="evenodd"${attrs(data)}/>` : '';
   for (const f of hatch.families) {
     const id = w.hatchPattern(f, f.color ?? color, space.unitsPerMm);
-    out += `<path d="${d}" fill="url(#${id})" stroke="none" fill-rule="evenodd"/>`;
+    out += `<path d="${d}" fill="url(#${id})" stroke="none" fill-rule="evenodd"${attrs(data)}/>`;
   }
   return out;
 }
