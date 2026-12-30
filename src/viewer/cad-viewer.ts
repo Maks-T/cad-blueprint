@@ -427,7 +427,8 @@ export class CadViewer {
   }
 
   private select(e: PointerEvent): void {
-    const target = e.target as Element | null;
+    // после setPointerCapture e.target всегда сцена, поэтому объект ищем под указателем
+    const target = (this.container.ownerDocument.elementFromPoint?.(e.clientX, e.clientY) ?? e.target) as Element | null;
     const hit = target?.closest?.('[data-id]') ?? null;
     const layerEl = target?.closest?.('[data-layer]') ?? null;
     const p = this.local(e);

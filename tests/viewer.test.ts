@@ -96,4 +96,31 @@ describe('viewer: CadViewer component', () => {
     expect(selected).toEqual(['step-1']);
     viewer.destroy();
   });
+
+  it('click on a filled shape selects it even when the pointer is captured by the stage', () => {
+    const doc = new CadDocument();
+    doc.addSheet('A', [rect(0, 0, 100, 50, { id: 'step-1', fill: '#e8f1ff' })]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const viewer = new CadViewer(host, doc);
+    const stage = host.querySelector('.cad-viewer')!.children[1] as HTMLElement;
+    const fill = host.querySelector('path[fill="#e8f1ff"]')!;
+    expect(fill.getAttribute('data-id')).toBe('step-1');
+
+    const selected: unknown[] = [];
+    viewer.on((e) => {
+      if (e.type === 'select') selected.push(e.id);
+    });
+    // setPointerCapture retargets pointerup to the stage, as real browsers do
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => fill;
+    try {
+      stage.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, button: 0, bubbles: true }));
+      stage.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, button: 0, bubbles: true }));
+    } finally {
+      document.elementFromPoint = original;
+    }
+    expect(selected).toEqual(['step-1']);
+    viewer.destroy();
+  });
 });
