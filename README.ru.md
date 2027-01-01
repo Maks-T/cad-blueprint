@@ -366,7 +366,8 @@ const { block: b, layers, warnings } = importDxf(fileBytes, { units: 'mm', layer
 
 Размеры записываются разложенными (LINE / ARC / SOLID / TEXT), видовые экраны — блоками `_VIEWPORT<n>`. Импорт: LINE, POINT,
 CIRCLE, ARC, ELLIPSE, LWPOLYLINE, POLYLINE (2D), SPLINE, SOLID, TEXT, MTEXT, INSERT (раскрывается); единицы по `$INSUNITS`,
-вложенные контуры одного слоя становятся вырезами.
+вложенные контуры одного слоя становятся вырезами. DIMENSION и HATCH пропускаются и попадают в `warnings`. `maxEntities` (по умолчанию
+500 000) ограничивает число объектов после раскрытия вставок: чужой файл не исчерпает память.
 
 ## Вьюпорт (`cad-blueprint/viewer`)
 
@@ -378,6 +379,7 @@ viewer.fitToView(); viewer.zoomIn(); viewer.setLayerVisible('Оси', false); vi
 viewer.on((e) => { if (e.type === 'select') console.log(e.id, e.point); });   // клик по объекту с id
 viewer.downloadSvg('stairs'); viewer.downloadDxf('stairs');
 viewer.render({ keepView: true });   // после изменения документа
+viewer.setDocument(next, { keepView: true });   // новый чертёж, зум и видимость слоёв прежние
 ```
 
 Колесо — зум к курсору, перетаскивание — панорама, щипок — зум на сенсорных экранах, двойной клик — «вписать».

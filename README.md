@@ -366,7 +366,8 @@ const { block: b, layers, warnings } = importDxf(fileBytes, { units: 'mm', layer
 
 Dimensions are written exploded (LINE / ARC / SOLID / TEXT), viewports as `_VIEWPORT<n>` blocks. Import supports LINE, POINT,
 CIRCLE, ARC, ELLIPSE, LWPOLYLINE, POLYLINE (2D), SPLINE, SOLID, TEXT, MTEXT, INSERT (exploded); units come from `$INSUNITS`,
-nested contours on the same layer become holes.
+nested contours on the same layer become holes. DIMENSION and HATCH are skipped and listed in `warnings`. `maxEntities` (500,000 by
+default) limits the number of entities after inserts are expanded, so an untrusted file cannot exhaust memory.
 
 ## Viewer (`cad-blueprint/viewer`)
 
@@ -378,6 +379,7 @@ viewer.fitToView(); viewer.zoomIn(); viewer.setLayerVisible('Axes', false); view
 viewer.on((e) => { if (e.type === 'select') console.log(e.id, e.point); });   // click on an entity with an id
 viewer.downloadSvg('stairs'); viewer.downloadDxf('stairs');
 viewer.render({ keepView: true });   // after the document changes
+viewer.setDocument(next, { keepView: true });   // new drawing, same zoom and layer visibility
 ```
 
 Wheel zooms to the cursor, drag pans, pinch zooms on touch screens, double-click fits the drawing.
