@@ -98,7 +98,7 @@ export function entitiesToShapes(entities: readonly Entity[], options: ShapeOpti
   walkEntities(entities, ctx, {
     primitive: (e, layer, state) => {
       if (filter && !filter.has(layer.name.toLowerCase())) return;
-      loops.push(...loopsOf(transformPrimitive(e, state.matrix)));
+      for (const loop of loopsOf(transformPrimitive(e, state.matrix))) loops.push(loop);
     },
   });
   const flip = options.flipY ? -1 : 1;

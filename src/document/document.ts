@@ -36,7 +36,7 @@ export class CadSheet {
   ) {
     if (!SHEET_ID_RE.test(id)) throw new CadDocumentError('sheet.id', `must match ${String(SHEET_ID_RE)}, got "${id}"`);
     this.nameValue = CadSheet.checkName(name);
-    this.add(...entities);
+    this.append(entities);
   }
 
   get name(): string {
@@ -56,10 +56,15 @@ export class CadSheet {
   }
 
   add(...entities: Entity[]): this {
+    return this.append(entities);
+  }
+
+  /** Без `push(...list)`: у больших листов аргументы не помещаются в стек. */
+  private append(entities: readonly Entity[]): this {
     entities.forEach((e, i) => {
       if (!isEntity(e)) throw new CadDocumentError(`sheet "${this.id}".entities[${this.items.length + i}]`, 'must be an entity created by a factory');
     });
-    this.items.push(...entities);
+    for (const e of entities) this.items.push(e);
     return this;
   }
 
@@ -91,7 +96,7 @@ export class CadSheet {
   /** Полностью заменяет содержимое листа. */
   set(entities: readonly Entity[]): this {
     this.items = [];
-    return this.add(...entities);
+    return this.append(entities);
   }
 
   toJSON(): CadSheetJSON {

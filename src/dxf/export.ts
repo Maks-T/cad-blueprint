@@ -143,7 +143,7 @@ class DxfWriter {
   }
 
   pushRaw(lines: string[]): void {
-    this.out.push(...lines);
+    for (const line of lines) this.out.push(line);
   }
 
   registerLineType(lt: LineType): string {

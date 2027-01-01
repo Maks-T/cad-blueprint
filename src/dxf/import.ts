@@ -29,6 +29,11 @@ export class CadDxfError extends CadError {
   }
 }
 
+/** Превышен `maxEntities`: в отличие от ошибки одного объекта прерывает весь импорт. */
+class DxfLimitError extends CadDxfError {}
+
+const DEFAULT_MAX_ENTITIES = 500_000;
+
 export interface DxfImportOptions {
   /** Имя блока. По умолчанию `Imported`. */
   name?: string;
@@ -52,6 +57,11 @@ export interface DxfImportOptions {
   source?: string;
   /** Импортировать тексты (TEXT, MTEXT). По умолчанию `true`. */
   text?: boolean;
+  /**
+   * Предел числа объектов после раскрытия вставок; больше — `CadDxfError`. Защищает от файлов с вложенными блоками,
+   * которые из нескольких килобайт разворачиваются в миллионы объектов. По умолчанию 500 000.
+   */
+  maxEntities?: number;
 }
 
 export interface DxfImportResult {
@@ -193,6 +203,9 @@ interface ImportState {
   readonly decode: (s: string) => string;
   readonly textScale: number;
   readonly unitsToMm: number;
+  readonly maxEntities: number;
+  /** Обработано объектов, включая вставки. */
+  visited: number;
 }
 
 function props(e: RawEntity, st: ImportState, inheritedLayer: string | null): EntityPropsInit {
@@ -230,6 +243,8 @@ const ATTACH: Record<number, TextAnchor> = {
 };
 
 function convert(e: RawEntity, st: ImportState, inherited: string | null, m: Matrix2D, depth: number): PrimitiveEntity[] {
+  st.visited += 1;
+  if (st.visited > st.maxEntities) throw new DxfLimitError('maxEntities', `the file expands to more than ${st.maxEntities} entities`);
   const p = props(e, st, inherited);
   const out: PrimitiveEntity[] = [];
   const push = (prim: PrimitiveEntity): void => {
@@ -386,13 +401,15 @@ function convert(e: RawEntity, st: ImportState, inherited: string | null, m: Mat
       const sy = num(e, 42, 1);
       const im = compose(translation(num(e, 10), num(e, 20)), rotation(num(e, 50)), scaling(sx || 1, sy || 1), translation(-bx, -by));
       const layer = p.layer ?? '0';
-      for (const child of def) out.push(...convert(child, st, layer, im, depth + 1));
+      for (const child of def) for (const x of convert(child, st, layer, im, depth + 1)) out.push(x);
       return out.map((x) => transformPrimitive(x, m));
     }
     case 'DIMENSION':
       st.warnings.push('DIMENSION entities are skipped');
       break;
     case 'HATCH':
+      st.warnings.push('HATCH entities are skipped');
+      break;
     case 'VIEWPORT':
     case 'ATTDEF':
       break;
@@ -475,6 +492,8 @@ function mergeHoles(list: PrimitiveEntity[], fill: EntityFill | null): Primitive
  * POLYLINE (2D), SPLINE, SOLID, TEXT, MTEXT, INSERT. Размеры и штриховки пропускаются (см. `warnings`).
  */
 export function importDxf(input: string | Uint8Array | ArrayBuffer, options: DxfImportOptions = {}): DxfImportResult {
+  const maxEntities = options.maxEntities ?? DEFAULT_MAX_ENTITIES;
+  if (!(maxEntities >= 1)) throw new CadDxfError('maxEntities', `must be a number ≥ 1, got ${String(maxEntities)}`);
   const text = toText(input);
   const tags = tokenize(text);
   const secs = sections(tags);
@@ -537,6 +556,8 @@ export function importDxf(input: string | Uint8Array | ArrayBuffer, options: Dxf
     decode,
     textScale: targetMm * annotation, // масштаб единиц (factor) к высоте применит матрица
     unitsToMm: targetMm,
+    maxEntities,
+    visited: 0,
   };
 
   const sourceName = options.source ?? 'entities';
@@ -548,8 +569,9 @@ export function importDxf(input: string | Uint8Array | ArrayBuffer, options: Dxf
   let list: PrimitiveEntity[] = [];
   for (const e of raw) {
     try {
-      list.push(...convert(e, st, null, IDENTITY_M, 0).map((x) => transformPrimitive(x, m, options.coordinateSystem ?? 'cartesian')));
+      for (const x of convert(e, st, null, IDENTITY_M, 0)) list.push(transformPrimitive(x, m, options.coordinateSystem ?? 'cartesian'));
     } catch (err) {
+      if (err instanceof DxfLimitError) throw err;
       st.warnings.push(`${e.type}: skipped (${(err as Error).message})`);
     }
   }
