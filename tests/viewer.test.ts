@@ -123,4 +123,64 @@ describe('viewer: CadViewer component', () => {
     expect(selected).toEqual(['step-1']);
     viewer.destroy();
   });
+
+  const mount = (): { viewer: CadViewer; stage: HTMLElement } => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const viewer = new CadViewer(host, makeDoc());
+    return { viewer, stage: host.querySelector('.cad-viewer')!.children[1] as HTMLElement };
+  };
+  const wheel = (stage: HTMLElement, init: WheelEventInit): void => {
+    stage.dispatchEvent(new WheelEvent('wheel', { clientX: 10, clientY: 10, bubbles: true, cancelable: true, ...init }));
+  };
+
+  it('wheel zoom follows the scroll distance: many small trackpad events equal one mouse notch', () => {
+    const { viewer, stage } = mount();
+    for (let i = 0; i < 25; i++) wheel(stage, { deltaY: -4 });
+    expect(viewer.zoom).toBeCloseTo(1.2);
+    viewer.fitToView();
+    wheel(stage, { deltaY: -3, deltaMode: 1 }); // Firefox: lines
+    expect(viewer.zoom).toBeCloseTo(1.2);
+    viewer.fitToView();
+    wheel(stage, { deltaY: -900 });
+    expect(viewer.zoom).toBeCloseTo(1.2); // one event is never more than one step
+    wheel(stage, { deltaY: 0, deltaX: 50 });
+    expect(viewer.zoom).toBeCloseTo(1.2);
+    viewer.destroy();
+  });
+
+  it('a click with a slight pointer shift still selects; a drag pans and does not select', () => {
+    const { viewer, stage } = mount();
+    let selects = 0;
+    viewer.on((e) => {
+      if (e.type === 'select') selects += 1;
+    });
+    const press = (type: string, x: number): void => {
+      stage.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 20, bubbles: true }));
+    };
+    const start = viewer.viewBox.x;
+    press('pointerdown', 20);
+    press('pointermove', 23);
+    press('pointerup', 23);
+    expect(selects).toBe(1);
+    expect(viewer.viewBox.x).toBe(start);
+    press('pointerdown', 20);
+    press('pointermove', 40);
+    press('pointermove', 41);
+    press('pointerup', 41);
+    expect(selects).toBe(1);
+    expect(viewer.viewBox.x).toBeLessThan(start);
+    viewer.destroy();
+  });
+
+  it('setDocument with keepView keeps layer visibility, without it resets', () => {
+    const { viewer } = mount();
+    const visible = (): boolean => viewer.layers().find((l) => l.name === 'Контур')!.visible;
+    viewer.setLayerVisible('Контур', false);
+    viewer.setDocument(makeDoc(), { keepView: true });
+    expect(visible()).toBe(false);
+    viewer.setDocument(makeDoc());
+    expect(visible()).toBe(true);
+    viewer.destroy();
+  });
 });

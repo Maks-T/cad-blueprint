@@ -56,6 +56,19 @@ export type CadViewerListener = (event: CadViewerEvent) => void;
 
 let instanceCounter = 0;
 
+/** Прокрутка в пикселях, равная одному щелчку колеса мыши. */
+const WHEEL_NOTCH = 100;
+/** Сдвиг указателя (пиксели), до которого нажатие остаётся кликом. */
+const CLICK_TOLERANCE = 4;
+const TOUCH_TOLERANCE = 8;
+
+/** Доля щелчка колеса: тачпад шлёт много мелких событий, мышь одно большое. */
+function wheelSteps(e: WheelEvent): number {
+  const unit = e.deltaMode === 1 ? WHEEL_NOTCH / 3 : e.deltaMode === 2 ? WHEEL_NOTCH : 1;
+  const pinch = e.ctrlKey ? 10 : 1; // щипок на тачпаде приходит как ctrl + wheel с очень малым шагом
+  return Math.max(-1, Math.min(1, (-e.deltaY * unit * pinch) / WHEEL_NOTCH));
+}
+
 function toDocument(source: CadViewerSource): CadDocument {
   if (source instanceof CadDocument) return source;
   if (source instanceof Uint8Array || source instanceof ArrayBuffer) {
@@ -133,9 +146,10 @@ export class CadViewer {
     return this.fitView.width / this.view.width;
   }
 
+  /** Заменяет чертёж. `keepView` — сохранить зум и слои, скрытые или показанные в этом окне. */
   setDocument(source: CadViewerSource, options: { keepView?: boolean } = {}): void {
     this.doc = toDocument(source);
-    this.visibility.clear();
+    if (options.keepView !== true) this.visibility.clear();
     this.render(options);
   }
 
@@ -363,8 +377,7 @@ export class CadViewer {
       'wheel',
       (e) => {
         e.preventDefault();
-        const f = this.options.wheelFactor ?? 1.2;
-        this.zoomBy(e.deltaY < 0 ? f : 1 / f, this.local(e));
+        this.zoomBy((this.options.wheelFactor ?? 1.2) ** wheelSteps(e), this.local(e));
       },
       { passive: false },
     );
@@ -381,7 +394,9 @@ export class CadViewer {
       if (!prev) return;
       const next = this.local(e);
       if (this.pointers.size === 1) {
-        if (Math.abs(next.x - prev.x) + Math.abs(next.y - prev.y) > 0) this.dragMoved = true;
+        const tolerance = e.pointerType === 'touch' ? TOUCH_TOLERANCE : CLICK_TOLERANCE;
+        if (!this.dragMoved && Math.hypot(next.x - prev.x, next.y - prev.y) <= tolerance) return;
+        this.dragMoved = true;
         this.view = panBy(this.view, this.size, next.x - prev.x, next.y - prev.y);
         this.pointers.set(e.pointerId, next);
         this.applyView();
