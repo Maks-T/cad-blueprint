@@ -18,6 +18,8 @@ export * from './entities';
 export * from './document';
 export * from './render';
 export * from './bounds';
+export * from './plot';
+export * from './snap';
 export * from './svg';
 export * from './dxf';
 export * from './format';
