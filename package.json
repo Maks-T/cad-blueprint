@@ -1,11 +1,15 @@
 {
   "name": "cad-blueprint",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Lightweight parametric 2D CAD blueprint engine: layers, text and dimension styles, primitives, dimensions, blocks, viewports, compact JSON / .vcad, SVG and DXF export, DXF import, interactive viewer and Three.js bridge",
   "author": "Maxim Tsatsura",
   "license": "MPL-2.0",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/viewer/register.ts",
+    "./dist/element.js",
+    "./dist/cad-blueprint.iife.js"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/Maks-T/cad-blueprint.git"
@@ -44,6 +48,8 @@
     "dist",
     "README.md",
     "README.ru.md",
+    "CHANGELOG.md",
+    "llms.txt",
     "LICENSE"
   ],
   "exports": {
@@ -66,6 +72,10 @@
     "./viewer": {
       "types": "./src/viewer/index.ts",
       "default": "./src/viewer/index.ts"
+    },
+    "./element": {
+      "types": "./src/viewer/register.ts",
+      "default": "./src/viewer/register.ts"
     },
     "./three": {
       "types": "./src/three/index.ts",
@@ -95,6 +105,10 @@
       "./viewer": {
         "types": "./dist/viewer.d.ts",
         "default": "./dist/viewer.js"
+      },
+      "./element": {
+        "types": "./dist/element.d.ts",
+        "default": "./dist/element.js"
       },
       "./three": {
         "types": "./dist/three.d.ts",
