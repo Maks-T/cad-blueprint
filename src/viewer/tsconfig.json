@@ -4,6 +4,6 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["./**/*.ts", "../../tests/viewer.test.ts"],
+  "include": ["./**/*.ts", "../../tests/viewer.test.ts", "../../tests/element.test.ts"],
   "exclude": []
 }

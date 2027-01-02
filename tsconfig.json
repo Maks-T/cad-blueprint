@@ -27,5 +27,5 @@
     "forceConsistentCasingInFileNames": true
   },
   "include": ["src", "tests"],
-  "exclude": ["src/legacy", "src/viewer", "tests/viewer.test.ts", "dist", "node_modules"]
+  "exclude": ["src/legacy", "src/viewer", "tests/viewer.test.ts", "tests/element.test.ts", "dist", "node_modules"]
 }

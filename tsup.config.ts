@@ -9,6 +9,7 @@ export default defineConfig([
       dxf: 'src/dxf/index.ts',
       format: 'src/format/index.ts',
       viewer: 'src/viewer/index.ts',
+      element: 'src/viewer/register.ts',
       three: 'src/three/index.ts',
     },
     format: ['esm'],
