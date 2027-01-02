@@ -243,6 +243,16 @@ viewer.on((e) =&gt; {
 viewer.destroy();</code></pre>
         <p>Wheel zooms to the cursor, drag pans, double-click fits. Pinch works on touch screens. Source can be a document, compact JSON or <code>.vcad</code> bytes.</p>
 
+        <h3>&lt;cad-viewer&gt;</h3>
+        <pre><code>import 'cad-blueprint/element';
+
+&lt;cad-viewer src="/drawings/42.json" theme="dark" plot-style="dark-colors" style="height: 480px"&gt;&lt;/cad-viewer&gt;
+
+el.data = drawing;
+el.zoomTo('step-12');
+el.addEventListener('cad-select', (e) =&gt; console.log(e.detail.id));</code></pre>
+        <p>A ready viewer with toolbar, layers, sheets, ruler, dark screen and AutoCAD plot styles (<code>.ctb</code>). Attributes and events are listed in the README.</p>
+
         <h2 id="filament">No bundler (IIFE, Filament)</h2>
         <pre><code>&lt;script src="/js/cad-blueprint.iife.js"&gt;&lt;/script&gt;
 &lt;div id="drawing" style="height: 480px"&gt;&lt;/div&gt;
@@ -453,6 +463,16 @@ viewer.on((e) =&gt; {
 });
 viewer.destroy();</code></pre>
         <p>Колесо зумирует к курсору, перетаскивание двигает вид, двойной клик вписывает. На сенсорных экранах работает щипок. Источником может быть документ, компактный JSON или байты <code>.vcad</code>.</p>
+
+        <h3>&lt;cad-viewer&gt;</h3>
+        <pre><code>import 'cad-blueprint/element';
+
+&lt;cad-viewer src="/drawings/42.json" theme="dark" plot-style="dark-colors" style="height: 480px"&gt;&lt;/cad-viewer&gt;
+
+el.data = drawing;
+el.zoomTo('step-12');
+el.addEventListener('cad-select', (e) =&gt; console.log(e.detail.id));</code></pre>
+        <p>Готовый просмотр с панелью, слоями, листами, линейкой, тёмным экраном и стилями печати AutoCAD (<code>.ctb</code>). Атрибуты и события перечислены в README.</p>
 
         <h2 data-id="filament">Без сборщика (IIFE, Filament)</h2>
         <pre><code>&lt;script src="/js/cad-blueprint.iife.js"&gt;&lt;/script&gt;

@@ -1,0 +1,47 @@
+# cad-blueprint
+
+> Parametric 2D CAD drawings in TypeScript: layers, dimensions, blocks, SVG and DXF export, DXF import, interactive viewer. The core has no DOM dependency.
+
+## Rules
+
+- Create entities with factories (`line`, `rect`, `dimLinear`, …). Entities are immutable.
+- Coordinates are in drawing units (`mm` by default), Y goes up. Lineweights and text heights are in millimeters on paper.
+- Create a layer before using its name. Colors are `#rrggbb`.
+- Give an entity an `id` to select, highlight or zoom to it in the viewer.
+- Store drawings as `stringifyDocument(doc)` and read them with `decodeDocument(json)`.
+
+## Example
+
+```ts
+import { CadDocument, circle, dimLinear, exportDxf, line, rect, renderSvg, stringifyDocument, text } from 'cad-blueprint';
+
+const doc = new CadDocument({ settings: { units: 'mm', scale: '1:10' } });
+doc.layers.create('Outline', { color: '#000000', lineWeight: 0.5, hatch: { spacing: 3, angle: 45 } });
+doc.layers.create('Dims', { color: '#0000ff' });
+doc.addSheet('Plan', [
+  rect(0, 0, 800, 300, { layer: 'Outline', fill: 'hatch', id: 'step-1' }),
+  circle([100, 150], 20, { layer: 'Outline' }),
+  line([0, 150], [800, 150], { layer: 'Dims', lineType: 'dashed' }),
+  text([400, 170], 'Step 1', { height: 5, anchor: 'bottom-center' }),
+  dimLinear([0, 0], [800, 0], { layer: 'Dims', offset: -80 }),
+]);
+
+renderSvg(doc);           // SVG string
+exportDxf(doc);           // DXF string
+stringifyDocument(doc);   // compact JSON
+```
+
+## Viewer
+
+```html
+<script type="module">import 'cad-blueprint/element';</script>
+<cad-viewer src="/drawing.json" theme="dark" style="height: 480px"></cad-viewer>
+```
+
+`element.data = json`, `element.zoomTo('step-1')`, events `cad-select`, `cad-measure`, `cad-error`.
+
+## Docs
+
+- [README](https://github.com/Maks-T/cad-blueprint/blob/main/README.md): full API with examples
+- [Documentation](https://maks-t.github.io/cad-blueprint/docs.html)
+- [Changelog](https://github.com/Maks-T/cad-blueprint/blob/main/CHANGELOG.md)

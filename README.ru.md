@@ -36,8 +36,9 @@ pnpm add cad-blueprint          # three — необязательная peer-з
 | `cad-blueprint` | всё ядро: настройки, таблицы, примитивы, размеры, блоки, документ, габариты, SVG, DXF, форматы |
 | `cad-blueprint/svg`, `/dxf`, `/format` | только рендерер / DXF / кодеки (для лёгких бандлов) |
 | `cad-blueprint/viewer` | `CadViewer` — просмотр с панорамированием и зумом (нужен DOM) |
+| `cad-blueprint/element` | веб-компонент `<cad-viewer>`: панель, слои, листы, линейка, тёмный экран |
 | `cad-blueprint/three` | контуры → `THREE.Shape` / `ExtrudeGeometry`, сечения мешей плоскостью |
-| `cad-blueprint/iife` | `dist/cad-blueprint.iife.js` для `<script>`: `window.CadBlueprint` (ядро + вьюпорт) |
+| `cad-blueprint/iife` | `dist/cad-blueprint.iife.js` для `<script>`: `window.CadBlueprint` (ядро + вьюпорт), регистрирует `<cad-viewer>` |
 
 ## Быстрый старт
 
@@ -378,11 +379,58 @@ const viewer = new CadViewer(container, doc, { toolbar: true });  // источ�
 viewer.fitToView(); viewer.zoomIn(); viewer.setLayerVisible('Оси', false); viewer.isolateLayer('Контур');
 viewer.on((e) => { if (e.type === 'select') console.log(e.id, e.point); });   // клик по объекту с id
 viewer.downloadSvg('stairs'); viewer.downloadDxf('stairs');
+viewer.zoomTo('step-12'); viewer.highlight('step-12');   // по id объекта
+viewer.startMeasure();               // линейка с привязкой, результат в событии 'measure'
 viewer.render({ keepView: true });   // после изменения документа
 viewer.setDocument(next, { keepView: true });   // новый чертёж, зум и видимость слоёв прежние
 ```
 
 Колесо — зум к курсору, перетаскивание — панорама, щипок — зум на сенсорных экранах, двойной клик — «вписать».
+
+### `<cad-viewer>` (`cad-blueprint/element`)
+
+Готовый просмотр для Blade, React, Vue и обычной страницы: панель, слои, листы, линейка, пустое состояние и ошибка.
+
+```html
+<cad-viewer src="/drawings/42.json" theme="dark" plot-style="dark-colors" style="height: 480px"></cad-viewer>
+```
+
+```ts
+import 'cad-blueprint/element';   // регистрирует элемент
+
+const el = document.querySelector('cad-viewer')!;
+el.data = drawing;                // документ, компактный JSON (строка/объект) или байты .vcad; зум и слои сохраняются
+el.zoomTo('step-12');             // показать деталь по центру и подсветить
+el.addEventListener('cad-select', (e) => console.log(e.detail.id));
+```
+
+Атрибуты: `src`, `sheet`, `selected`, `theme` (`light` | `dark` | `auto`), `lang` (`en`, `ru`), `toolbar` (`full` | `basic` | `none` или
+список из `sheets fit zoom measure layers theme svg dxf`), `plot-style`, `paper`, `background`, `dark-background`, `fit-margin`, `file-name`.
+Свойства: `data`, `plotStyle`, `messages`, `viewer` (сам `CadViewer`). События: `cad-ready`, `cad-select`, `cad-measure`, `cad-layers`,
+`cad-theme`, `cad-view`, `cad-error`. Язык берётся из ближайшего атрибута `lang`, иначе английский.
+
+В Blade передавайте чертёж через `@json`: он экранирует `</script>` в текстах чертежа.
+
+```blade
+<cad-viewer wire:ignore lang="ru" style="height: 480px">
+  <script type="application/json">@json($record->drawing_json)</script>
+</cad-viewer>
+```
+
+### Тёмный экран и стили печати
+
+```ts
+import { createDarkInk, parseCtb, renderSvg, resolvePlotStyle } from 'cad-blueprint';
+
+viewer.setTheme('dark');                    // как в AutoCAD: тёмный экран, чёрное становится белым
+viewer.setPlotStyle('dark-colors');         // пресет, правила или файл .ctb; действует на светлом экране и в скачанном SVG
+viewer.setPlotStyle({ 2: '#7d6900', 52: { color: '#7d6900', lineWeight: 0.18 } });
+viewer.setPlotStyle(parseCtb(fileBytes));   // цвета, толщины, насыщенность, оттенки серого
+renderSvg(doc, { ink: resolvePlotStyle('monochrome').ink });   // то же на сервере
+```
+
+Сам документ не меняется, а DXF сохраняет исходные цвета, чтобы AutoCAD применил свой `.ctb`. Правила заданы по номеру цвета AutoCAD
+(1…255); цвета не из палитры меняет только правило `'*'`. Типы линий и узоры заливки из `.ctb` пропускаются, `.stb` не поддерживается.
 
 ### Filament 5 (Blade + Alpine.js, без сборщика)
 
@@ -414,7 +462,7 @@ doc.blocks.add(sectionToBlock(section, 'Разрез А-А', { layer: 'Сече�
 
 ```bash
 pnpm build                 # tsup → dist/*.js, dist/*.d.ts, dist/cad-blueprint.iife.js
-npm login                  # аккаунт maxim.tsatsura
+pnpm login                 # аккаунт maxim.tsatsura
 pnpm publish --access public
 ```
 

@@ -36,8 +36,9 @@ pnpm add cad-blueprint          # three is an optional peer dependency, needed o
 | `cad-blueprint` | the whole core: settings, tables, primitives, dimensions, blocks, document, bounds, SVG, DXF, formats |
 | `cad-blueprint/svg`, `/dxf`, `/format` | renderer / DXF / codecs only (for small bundles) |
 | `cad-blueprint/viewer` | `CadViewer` — pan & zoom viewer (requires DOM) |
+| `cad-blueprint/element` | `<cad-viewer>` web component: toolbar, layers, sheets, ruler, dark screen |
 | `cad-blueprint/three` | contours → `THREE.Shape` / `ExtrudeGeometry`, plane sections of meshes |
-| `cad-blueprint/iife` | `dist/cad-blueprint.iife.js` for `<script>`: `window.CadBlueprint` (core + viewer) |
+| `cad-blueprint/iife` | `dist/cad-blueprint.iife.js` for `<script>`: `window.CadBlueprint` (core + viewer), registers `<cad-viewer>` |
 
 ## Quick start
 
@@ -378,11 +379,58 @@ const viewer = new CadViewer(container, doc, { toolbar: true });  // source: doc
 viewer.fitToView(); viewer.zoomIn(); viewer.setLayerVisible('Axes', false); viewer.isolateLayer('Outline');
 viewer.on((e) => { if (e.type === 'select') console.log(e.id, e.point); });   // click on an entity with an id
 viewer.downloadSvg('stairs'); viewer.downloadDxf('stairs');
+viewer.zoomTo('step-12'); viewer.highlight('step-12');   // by entity id
+viewer.startMeasure();               // ruler with snapping, result in the 'measure' event
 viewer.render({ keepView: true });   // after the document changes
 viewer.setDocument(next, { keepView: true });   // new drawing, same zoom and layer visibility
 ```
 
 Wheel zooms to the cursor, drag pans, pinch zooms on touch screens, double-click fits the drawing.
+
+### `<cad-viewer>` (`cad-blueprint/element`)
+
+A ready viewer for Blade, React, Vue or a plain page: toolbar, layers, sheets, ruler, empty and error states.
+
+```html
+<cad-viewer src="/drawings/42.json" theme="dark" plot-style="dark-colors" style="height: 480px"></cad-viewer>
+```
+
+```ts
+import 'cad-blueprint/element';   // registers the element
+
+const el = document.querySelector('cad-viewer')!;
+el.data = drawing;                // document, compact JSON (string/object) or .vcad bytes; zoom and layers are kept
+el.zoomTo('step-12');             // center and highlight a part
+el.addEventListener('cad-select', (e) => console.log(e.detail.id));
+```
+
+Attributes: `src`, `sheet`, `selected`, `theme` (`light` | `dark` | `auto`), `lang` (`en`, `ru`), `toolbar` (`full` | `basic` | `none` or
+a list of `sheets fit zoom measure layers theme svg dxf`), `plot-style`, `paper`, `background`, `dark-background`, `fit-margin`, `file-name`.
+Properties: `data`, `plotStyle`, `messages`, `viewer` (the `CadViewer` inside). Events: `cad-ready`, `cad-select`, `cad-measure`, `cad-layers`,
+`cad-theme`, `cad-view`, `cad-error`. The language comes from the nearest `lang` attribute, English otherwise.
+
+In Blade pass the drawing with `@json`: it escapes `</script>` inside drawing texts.
+
+```blade
+<cad-viewer wire:ignore lang="ru" style="height: 480px">
+  <script type="application/json">@json($record->drawing_json)</script>
+</cad-viewer>
+```
+
+### Dark screen and plot styles
+
+```ts
+import { createDarkInk, parseCtb, renderSvg, resolvePlotStyle } from 'cad-blueprint';
+
+viewer.setTheme('dark');                    // as in AutoCAD: dark screen, black becomes white
+viewer.setPlotStyle('dark-colors');         // preset, rules or a .ctb file; used on the light screen and in saved SVG
+viewer.setPlotStyle({ 2: '#7d6900', 52: { color: '#7d6900', lineWeight: 0.18 } });
+viewer.setPlotStyle(parseCtb(fileBytes));   // colors, lineweights, screening, grayscale
+renderSvg(doc, { ink: resolvePlotStyle('monochrome').ink });   // the same on a server
+```
+
+The document itself never changes, and DXF keeps the original colors, so AutoCAD can apply its own `.ctb`. Rules are keyed by AutoCAD color
+index (1…255); colors outside the palette are changed only by the `'*'` rule. Linetypes and fill patterns from `.ctb` are ignored; `.stb` is not supported.
 
 ### Filament 5 (Blade + Alpine.js, no bundler)
 
@@ -414,7 +462,7 @@ doc.blocks.add(sectionToBlock(section, 'Section A-A', { layer: 'Section' })); //
 
 ```bash
 pnpm build                 # tsup → dist/*.js, dist/*.d.ts, dist/cad-blueprint.iife.js
-npm login                  # account maxim.tsatsura
+pnpm login                 # account maxim.tsatsura
 pnpm publish --access public
 ```
 
