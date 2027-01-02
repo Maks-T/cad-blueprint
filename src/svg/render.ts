@@ -25,6 +25,9 @@ import { contourSegments, rectVertices } from '../primitives/outline';
 import { isFullEllipse } from '../primitives/build';
 import type { EntityFill, MTextEntity, PrimitiveEntity, TextEntity } from '../primitives/types';
 import type { PathVertex } from '../path-builder';
+import { exactAci } from '../plot/ink';
+import type { InkMapper, InkResult, InkRole } from '../plot/ink';
+import { aciToHex } from '../dxf/aci';
 import { effectiveLayerName, MAX_NESTING, resolveLayer } from '../render/walk';
 import type { Point2 } from '../settings';
 import { attrs, escapeAttr, escapeXml, matrixAttr, num } from './format';
@@ -55,6 +58,8 @@ export interface SvgRenderOptions {
   title?: string;
   /** Добавлять `data-id` (из `entity.id`) и `data-layer` — для выбора объектов во вьюпорте. По умолчанию `true`. */
   dataAttributes?: boolean;
+  /** Замена цветов при выводе: стиль печати (`plotStyle.ink`) или тёмный экран (`createDarkInk()`). */
+  ink?: InkMapper;
 }
 
 /** Результат с метаданными — для вьюпорта. */
@@ -119,6 +124,40 @@ class SvgWriter {
     this.prefix = options.idPrefix ?? 'cad';
     if (!PREFIX_RE.test(this.prefix)) throw new CadBlockError('idPrefix', `must match ${String(PREFIX_RE)}`);
     root.layers.list().forEach((l, i) => this.layerIndex.set(l.name.toLowerCase(), i));
+  }
+
+  private readonly inkLayers = new Map<Layer, { readonly layer: Layer; readonly lineWeight: number | undefined }>();
+
+  ink(color: string, role: InkRole = 'stroke', layerAci?: number): InkResult {
+    const ink = this.options.ink;
+    if (!ink) return { color };
+    const ownAci = layerAci !== undefined && aciToHex(layerAci) === color ? layerAci : exactAci(color);
+    const out = ink(color, { role, aci: ownAci });
+    return typeof out === 'string' ? { color: out } : out;
+  }
+
+  /** Слой с цветами вывода. */
+  inkLayer(layer: Layer): { readonly layer: Layer; readonly lineWeight: number | undefined } {
+    let out = this.inkLayers.get(layer);
+    if (!out) {
+      const { color, lineWeight } = this.ink(layer.color, 'stroke', layer.dxfColorIndex);
+      const h = layer.hatch;
+      const hatch = h && {
+        ...h,
+        background: h.background && this.ink(h.background, 'fill').color,
+        families: h.families.map((f) => (f.color === null ? f : { ...f, color: this.ink(f.color).color })),
+      };
+      out = { layer: { ...layer, color, hatch, lineWeight: lineWeight ?? layer.lineWeight }, lineWeight };
+      this.inkLayers.set(layer, out);
+    }
+    return out;
+  }
+
+  /** Объект с цветами вывода. Толщина из стиля печати важнее толщины объекта. */
+  inkEntity(e: Entity, layerWeight: number | undefined): Entity {
+    const own = e.color === null ? { color: null, lineWeight: layerWeight } : this.ink(e.color);
+    const fill = 'fill' in e && typeof e.fill === 'string' && e.fill.startsWith('#') ? { fill: this.ink(e.fill, 'fill').color } : {};
+    return { ...e, color: own.color, lineWeight: own.lineWeight ?? e.lineWeight, ...fill } as Entity;
   }
 
   n(v: number): string {
@@ -471,8 +510,8 @@ function trimCurve(c: DimGeometryCurve, trim: number): DimGeometryCurve {
 function dimensionMarkup(w: SvgWriter, e: DimensionEntity, layer: Layer, space: Space, cls: string): string {
   const g = buildDimensionGeometry(e, space.ctx);
   const style = g.style;
-  const lineColor = e.color ?? style.lineColor ?? layer.color;
-  const textColor = e.color ?? style.textColor ?? layer.color;
+  const lineColor = e.color ?? (style.lineColor && w.ink(style.lineColor).color) ?? layer.color;
+  const textColor = e.color ?? (style.textColor && w.ink(style.textColor).color) ?? layer.color;
   const lw = (e.lineWeight ?? style.lineWeight ?? layer.lineWeight) * space.unitsPerMm;
   const markerId = w.marker(g.metrics.terminator, lineColor, Math.max(lw, 0.01), style.arrowAngle);
   const over: Record<string, string | undefined> = {};
@@ -535,10 +574,16 @@ function primitiveMarkup(w: SvgWriter, e: PrimitiveEntity, layer: Layer, space: 
 
 function renderEntities(w: SvgWriter, list: readonly Entity[], space: Space): string {
   let out = '';
-  for (const e of list) {
-    const layerName = effectiveLayerName(e.layer, space.inheritedLayer);
-    const layer = resolveLayer(space.ctx, layerName);
+  for (const source of list) {
+    const layerName = effectiveLayerName(source.layer, space.inheritedLayer);
+    let layer = resolveLayer(space.ctx, layerName);
     if (!layer.visible && w.options.hiddenLayers !== 'hide') continue;
+    let e = source;
+    if (w.options.ink) {
+      const plotted = w.inkLayer(layer);
+      layer = plotted.layer;
+      e = w.inkEntity(source, plotted.lineWeight);
+    }
     const vis = w.visibilityClass(layer);
     const cls = `${vis} ${w.styleClass(layer, space)}`;
     if (e.type === 'insert') {
